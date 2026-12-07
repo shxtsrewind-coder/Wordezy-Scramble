@@ -17,7 +17,7 @@ export interface Round {
 }
 
 export interface Puzzle {
-  /** UTC date for the daily puzzle, or a unique seed for an Unlimited set. */
+  /** UTC date for the daily puzzle. */
   id: string;
   rounds: Round[];
 }
@@ -72,12 +72,6 @@ function buildPuzzle(id: string, rng: () => number): Puzzle {
  *  only input, so there's nothing to fetch to agree on today's puzzle. */
 export function getDailyPuzzle(date: string = todayUtc()): Puzzle {
   return buildPuzzle(date, makeRng(`scramble:daily:${date}`));
-}
-
-/** Classic Unlimited: a fresh set every time. */
-export function getRandomPuzzle(): Puzzle {
-  const seed = `scramble:random:${Date.now()}:${Math.random()}`;
-  return buildPuzzle(seed, makeRng(seed));
 }
 
 export function isCorrectGuess(guess: string, round: Round): boolean {

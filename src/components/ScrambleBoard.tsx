@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Shuffle, Delete, Lightbulb, SkipForward } from "lucide-react";
+import { Shuffle, Delete, Lightbulb } from "lucide-react";
 import { isCorrectGuess, type Round } from "../lib/scramble.ts";
 
 /** Render with `key` set to something unique per dealt word, so a new word
@@ -13,7 +13,6 @@ interface Props {
   onSolved: () => void;
   onHint?: () => void;
   hintLabel?: string;
-  onSkip?: () => void;
 }
 
 type Status = "idle" | "right" | "wrong";
@@ -32,7 +31,7 @@ function randomOrder(n: number): number[] {
   return a;
 }
 
-export const ScrambleBoard: React.FC<Props> = ({ round, locked, active, onSolved, onHint, hintLabel, onSkip }) => {
+export const ScrambleBoard: React.FC<Props> = ({ round, locked, active, onSolved, onHint, hintLabel }) => {
   const letters = useMemo(() => round.scrambled.toUpperCase().split(""), [round.scrambled]);
   const answer = round.answer.toUpperCase();
   const n = letters.length;
@@ -242,17 +241,6 @@ export const ScrambleBoard: React.FC<Props> = ({ round, locked, active, onSolved
           >
             <Lightbulb className="w-4 h-4" />
             {hintLabel ?? "Hint"}
-          </button>
-        )}
-        {onSkip && (
-          <button
-            type="button"
-            onClick={onSkip}
-            disabled={status !== "idle"}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-md border border-rule bg-surface text-sm text-muted hover:text-paper transition-colors disabled:opacity-40"
-          >
-            <SkipForward className="w-4 h-4" />
-            Skip
           </button>
         )}
       </div>

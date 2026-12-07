@@ -5,7 +5,6 @@ A daily word-unscramble game for [bgameworld.com](https://bgameworld.com), along
 Every day there are five scrambled words, one each of 4, 5, 6, 7 and 8 letters. Everyone gets the same five words (they're generated from the date, so nothing has to be fetched). Players tap or type the letters, shuffle the tiles, and race the clock. A hint locks the next letter in place and adds 10 seconds, so nobody gets stuck but hints can't buy a fast leaderboard time.
 
 - **Daily**: free, one puzzle a day, timed. The clock starts when the player presses Play and survives a reload; a finished puzzle can't be replayed. Results share as a spoiler-free emoji grid.
-- **Classic Unlimited**: endless five-word sets with free hints and a Skip button. Gated behind a one-time $2 unlock, which is a stub until payments are set up (same as Wordezy Search).
 - **Leaderboard**: same Supabase project and account system as Wordezy and Wordezy Search. Guests can play; players with a name appear on the daily and all-time boards. Only a player's first finish each day counts.
 - **Achievements, streaks, best time**: stored on the device.
 

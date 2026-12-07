@@ -1,8 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  Lock,
-  Sparkles,
-  RefreshCw,
   Flame,
   Timer as TimerIcon,
   WifiOff,
@@ -23,7 +20,6 @@ import { AchievementToastStack } from "../components/AchievementToast.tsx";
 import { AchievementsModal } from "../components/AchievementsModal.tsx";
 import {
   getDailyPuzzle,
-  getRandomPuzzle,
   todayUtc,
   msUntilNextPuzzle,
   HINT_PENALTY_MS,
@@ -37,7 +33,6 @@ import { useElapsed, formatTime, formatCountdown } from "../hooks/useTimer.ts";
 import { ACHIEVEMENTS, diffNewlyUnlocked, type Achievement } from "../data/achievements.ts";
 import { buildShareText, shareResult } from "../lib/share.ts";
 
-type Mode = "daily" | "unlimited";
 type Phase = "auth_checking" | "choice" | "ready";
 
 /** Shown once per browser session — a returning guest isn't re-prompted on
@@ -104,7 +99,6 @@ export const GamePage: React.FC = () => {
   const [hasProfile, setHasProfile] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
 
-  const [mode, setMode] = useState<Mode>("daily");
   const [save, setSave] = useState(() => localSave.get());
   const [today] = useState(() => todayUtc());
   const [daily] = useState(() => getDailyPuzzle(today));
@@ -117,24 +111,12 @@ export const GamePage: React.FC = () => {
   const [showConfetti, setShowConfetti] = useState(false);
   const [shareState, setShareState] = useState<"idle" | "shared" | "copied" | "failed">("idle");
 
-  // Classic Unlimited lives in memory only — every set is fresh anyway.
-  const [unlimited, setUnlimited] = useState<Puzzle>(() => getRandomPuzzle());
-  const [uRound, setURound] = useState(0);
-  const [uHints, setUHints] = useState<number[]>(() => ROUND_LENGTHS.map(() => 0));
-  const [uSkipped, setUSkipped] = useState<boolean[]>(() => ROUND_LENGTHS.map(() => false));
-  const [uStartedAt, setUStartedAt] = useState<number>(() => Date.now());
-  const [uFinishedMs, setUFinishedMs] = useState<number | null>(null);
-
   const progress: DailyProgress | null = save.daily && save.daily.date === today ? save.daily : null;
   const dailyDone = !!progress && progress.finishedMs !== null;
   const dailyRunning = !!progress && !dailyDone && phase === "ready";
   const dailyHints = progress ? sum(progress.hints) : 0;
   const dailyElapsed = useElapsed(progress?.startedAt ?? null, dailyRunning);
   const dailyTime = dailyDone ? (progress!.finishedMs as number) : dailyElapsed + dailyHints * HINT_PENALTY_MS;
-
-  const unlimitedDone = uFinishedMs !== null;
-  const unlimitedElapsed = useElapsed(uStartedAt, mode === "unlimited" && !unlimitedDone && save.unlockedUnlimited);
-  const unlimitedTime = unlimitedDone ? uFinishedMs : unlimitedElapsed;
 
   const submitDaily = useCallback(
     (timeMs: number, hints: number) => {
@@ -271,43 +253,6 @@ export const GamePage: React.FC = () => {
     setTimeout(() => setShareState("idle"), 2200);
   };
 
-  // ---- Classic Unlimited ---------------------------------------------------
-
-  const newUnlimitedSet = () => {
-    setUnlimited(getRandomPuzzle());
-    setURound(0);
-    setUHints(ROUND_LENGTHS.map(() => 0));
-    setUSkipped(ROUND_LENGTHS.map(() => false));
-    setUStartedAt(Date.now());
-    setUFinishedMs(null);
-  };
-
-  const handleUnlimitedSolved = () => {
-    const next = uRound + 1;
-    setURound(next);
-    if (next >= unlimited.rounds.length) setUFinishedMs(Math.max(1, Date.now() - uStartedAt));
-  };
-
-  const handleUnlimitedHint = () => {
-    const len = unlimited.rounds[uRound].answer.length;
-    setUHints((prev) => prev.map((h, i) => (i === uRound ? Math.min(h + 1, len) : h)));
-  };
-
-  /** Skipping reveals the whole word (so you learn it) and moves on. */
-  const handleUnlimitedSkip = () => {
-    const len = unlimited.rounds[uRound].answer.length;
-    setUSkipped((prev) => prev.map((s, i) => (i === uRound ? true : s)));
-    setUHints((prev) => prev.map((h, i) => (i === uRound ? len : h)));
-  };
-
-  const handleUnlock = () => {
-    // Stub — no payment processor wired up yet. Replace with a real
-    // server-verified purchase flow before this ever ships.
-    alert("Payments aren't set up yet — Classic Unlimited will unlock for $2 once that's wired in.");
-  };
-
-  const locked = mode === "unlimited" && !save.unlockedUnlimited;
-
   // ---- Screens -------------------------------------------------------------
 
   if (phase === "auth_checking") {
@@ -322,8 +267,8 @@ export const GamePage: React.FC = () => {
     return <AuthModal currentDisplayName={displayName} onResolved={handleAuthResolved} />;
   }
 
-  const showTimer = mode === "daily" ? !!progress : !locked;
-  const timerValue = mode === "daily" ? dailyTime : unlimitedTime ?? 0;
+  const showTimer = !!progress;
+  const timerValue = dailyTime;
   const modalOpen = showAuth || showAchievements;
 
   return (
@@ -350,32 +295,6 @@ export const GamePage: React.FC = () => {
       {showAchievements && <AchievementsModal save={save} onClose={() => setShowAchievements(false)} />}
       {showAuth && <AuthModal currentDisplayName={displayName} onResolved={handleAuthResolved} />}
 
-      <div className="flex items-center gap-1 p-1 bg-surface border border-rule rounded-lg">
-        <button
-          type="button"
-          onClick={() => setMode("daily")}
-          className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
-            mode === "daily" ? "bg-correct text-white" : "text-muted hover:text-white"
-          }`}
-        >
-          Daily
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            // Start an untouched set's clock when the player actually opens it.
-            if (mode !== "unlimited" && uRound === 0 && sum(uHints) === 0) setUStartedAt(Date.now());
-            setMode("unlimited");
-          }}
-          className={`flex items-center gap-1.5 px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
-            mode === "unlimited" ? "bg-correct text-white" : "text-muted hover:text-white"
-          }`}
-        >
-          {!save.unlockedUnlimited && <Lock className="w-3.5 h-3.5" />}
-          Classic Unlimited
-        </button>
-      </div>
-
       <main className="w-full max-w-xl flex flex-col items-center gap-6">
         {offline && (
           <div role="status" className="w-full flex items-center gap-2 px-3 py-2 rounded-md border border-rule bg-surface text-xs text-muted">
@@ -386,7 +305,7 @@ export const GamePage: React.FC = () => {
             </button>
           </div>
         )}
-        {mode === "daily" && !progress && (
+        {!progress && (
           <section className="w-full bg-surface border border-rule rounded-xl p-6 text-center space-y-5 animate-rise-in">
             <div className="space-y-1.5">
               <p className="text-xs font-mono text-muted uppercase tracking-wide">
@@ -429,7 +348,7 @@ export const GamePage: React.FC = () => {
           </section>
         )}
 
-        {mode === "daily" && progress && !dailyDone && (
+        {progress && !dailyDone && (
           <>
             <RoundPips current={progress.round} hints={progress.hints} done={false} />
             <p className="text-xs font-mono text-muted uppercase tracking-wide -mt-2">
@@ -447,7 +366,7 @@ export const GamePage: React.FC = () => {
           </>
         )}
 
-        {mode === "daily" && progress && dailyDone && (
+        {progress && dailyDone && (
           <DailyResult
             puzzle={daily}
             progress={progress}
@@ -459,65 +378,10 @@ export const GamePage: React.FC = () => {
             onJoin={() => setShowAuth(true)}
           />
         )}
-        {mode === "daily" && dailyDone && (
+        {dailyDone && (
           <Leaderboard date={today} currentPlayerId={userId} refreshKey={leaderboardKey} />
         )}
 
-        {locked && (
-          <section className="w-full max-w-sm bg-surface border border-rule rounded-xl p-6 text-center space-y-4 mt-4">
-            <div className="w-12 h-12 rounded-full bg-present-soft border border-present-dim/50 flex items-center justify-center text-present mx-auto">
-              <Sparkles className="w-6 h-6" />
-            </div>
-            <div>
-              <h2 className="font-display font-semibold text-lg">Classic Unlimited</h2>
-              <p className="text-sm text-muted mt-1.5">
-                Unlock endless five-word sets — free hints, skip any word, play as many as you want, whenever you want.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleUnlock}
-              className="w-full py-2.5 px-4 rounded-md bg-correct hover:bg-correct-dim text-white font-medium text-sm transition-colors"
-            >
-              Unlock for $2
-            </button>
-          </section>
-        )}
-
-        {mode === "unlimited" && !locked && !unlimitedDone && (
-          <>
-            <RoundPips current={uRound} hints={uHints} done={false} />
-            <p className="text-xs font-mono text-muted uppercase tracking-wide -mt-2">
-              Word {uRound + 1} of {unlimited.rounds.length} · {unlimited.rounds[uRound].answer.length} letters
-            </p>
-            <ScrambleBoard
-              key={`${unlimited.id}:${uRound}`}
-              round={unlimited.rounds[uRound]}
-              locked={uHints[uRound]}
-              active={!modalOpen}
-              onSolved={handleUnlimitedSolved}
-              onHint={handleUnlimitedHint}
-              hintLabel="Hint"
-              onSkip={uSkipped[uRound] ? undefined : handleUnlimitedSkip}
-            />
-          </>
-        )}
-
-        {mode === "unlimited" && !locked && unlimitedDone && (
-          <section className="w-full bg-surface border border-rule rounded-xl p-6 text-center space-y-4 animate-rise-in">
-            <p className="text-xs font-mono text-muted uppercase tracking-wide">Set complete</p>
-            <p className="font-mono text-3xl text-correct">{formatTime(uFinishedMs ?? 0)}</p>
-            <WordRecap puzzle={unlimited} hints={uHints} skipped={uSkipped} />
-            <button
-              type="button"
-              onClick={newUnlimitedSet}
-              className="inline-flex items-center justify-center gap-2 w-full max-w-xs py-2.5 rounded-lg bg-correct hover:bg-correct-dim text-white font-medium text-sm transition-colors"
-            >
-              <RefreshCw className="w-4 h-4" />
-              New set
-            </button>
-          </section>
-        )}
       </main>
 
       <footer className="w-full max-w-xl mt-auto pt-6 border-t border-rule/60 text-center space-y-2">
@@ -541,10 +405,10 @@ export const GamePage: React.FC = () => {
 };
 
 /** The five words, revealed, with how each one was solved. */
-const WordRecap: React.FC<{ puzzle: Puzzle; hints: number[]; skipped?: boolean[] }> = ({ puzzle, hints, skipped }) => (
+const WordRecap: React.FC<{ puzzle: Puzzle; hints: number[] }> = ({ puzzle, hints }) => (
   <ul className="space-y-1.5 text-left">
     {puzzle.rounds.map((r, i) => {
-      const tone = skipped?.[i] ? "bg-absent text-muted" : hints[i] > 0 ? "bg-present text-ink" : "bg-correct text-ink";
+      const tone = hints[i] > 0 ? "bg-present text-ink" : "bg-correct text-ink";
       return (
         <li key={i} className="flex items-center justify-between gap-3">
           <span className="flex gap-[3px]">
@@ -558,7 +422,7 @@ const WordRecap: React.FC<{ puzzle: Puzzle; hints: number[]; skipped?: boolean[]
             ))}
           </span>
           <span className="text-[11px] font-mono text-muted shrink-0">
-            {skipped?.[i] ? "skipped" : hints[i] > 0 ? `${hints[i]} hint${hints[i] === 1 ? "" : "s"}` : "clean"}
+            {hints[i] > 0 ? `${hints[i]} hint${hints[i] === 1 ? "" : "s"}` : "clean"}
           </span>
         </li>
       );
