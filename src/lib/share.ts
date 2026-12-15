@@ -1,6 +1,6 @@
 import { formatTime } from "../hooks/useTimer.ts";
 
-export const GAME_URL = "https://wordezyscramble.bgameworld.com/";
+export const GAME_URL = "https://bgameworld.com/play/wordezy-scramble/";
 
 /** Spoiler-free result: one square per word — green if solved clean, gold
  *  if hints were used — so friends can compare without seeing the words. */

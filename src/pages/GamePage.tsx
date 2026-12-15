@@ -40,9 +40,9 @@ type Phase = "auth_checking" | "choice" | "ready";
 const PLAY_CHOICE_KEY = "wordezyScramble.playChoice";
 
 const OTHER_GAMES = [
-  { name: "Wordezy", url: "https://wordezy.bgameworld.com/" },
-  { name: "Wordezy Search", url: "https://wordezysearch.bgameworld.com/" },
-  { name: "When & Where", url: "https://whenandwhere.bgameworld.com/" },
+  { name: "Wordezy", url: "https://bgameworld.com/play/wordezy/" },
+  { name: "Wordezy Search", url: "https://bgameworld.com/play/wordezy-search/" },
+  { name: "When & Where", url: "https://bgameworld.com/play/when-and-where/" },
 ];
 
 /** The brand tiles, dealt out of order — this is the scramble game. */
