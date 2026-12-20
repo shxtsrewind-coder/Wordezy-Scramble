@@ -235,6 +235,9 @@ export const GamePage: React.FC = () => {
     setTimeout(() => setShowConfetti(false), 1800);
 
     if (hasProfile) submitDaily(timeMs, hints);
+    // Guests (no name yet) finish too: tell BGameWorld, so the finish is counted and they get the
+    // "play next" card and the join offer. Named players get this from the score submit above.
+    else window.dispatchEvent(new CustomEvent("bgw:finished", { detail: { game: "scramble" } }));
   };
 
   const handleDailyHint = () => {
